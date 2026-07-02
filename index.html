@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Synapse — 思考を、加速する。| AIスタートアップ</title>
+<meta name="description" content="Synapse(シナプス)は、独自の推論最適化技術で企業の意思決定を加速するAIスタートアップ。プロダクト・技術・採用情報をご紹介します。">
+<style>
+:root{
+  --bg:#05060f;
+  --bg2:#0a0d1f;
+  --surface:rgba(255,255,255,.035);
+  --line:rgba(140,160,255,.14);
+  --text:#e8ecff;
+  --muted:#8b93b8;
+  --cyan:#3de8ff;
+  --violet:#8b5cf6;
+  --magenta:#f0a;
+  --grad:linear-gradient(120deg,#3de8ff 0%,#8b5cf6 55%,#ff5ecf 100%);
+  --font-sans:"Hiragino Kaku Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic Medium","Noto Sans JP",system-ui,sans-serif;
+  --font-mono:"SF Mono","Cascadia Code",Consolas,"Roboto Mono",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-sans);
+  line-height:1.8;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(139,92,246,.45);color:#fff}
+
+/* ---------- 背景キャンバス ---------- */
+#neural{
+  position:fixed;inset:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;
+}
+.noise{
+  position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+main,header,footer{position:relative;z-index:2}
+
+/* ---------- ヘッダー ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  transition:background .4s,border-color .4s,backdrop-filter .4s;
+  border-bottom:1px solid transparent;
+}
+header.scrolled{
+  background:rgba(5,6,15,.72);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border-bottom-color:var(--line);
+}
+.nav{
+  max-width:1160px;margin:0 auto;padding:0 24px;
+  height:68px;display:flex;align-items:center;justify-content:space-between;
+}
+.logo{
+  display:flex;align-items:center;gap:10px;
+  font-weight:700;font-size:1.25rem;letter-spacing:.06em;
+  color:var(--text);text-decoration:none;
+}
+.logo svg{display:block}
+.logo em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav-links{display:flex;gap:6px;list-style:none;align-items:center}
+.nav-links a{
+  color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600;
+  padding:8px 14px;border-radius:99px;letter-spacing:.04em;
+  transition:color .25s,background .25s;
+}
+.nav-links a:hover{color:var(--text);background:rgba(140,160,255,.08)}
+.nav-cta{
+  color:#05060f!important;background:var(--grad);
+  box-shadow:0 0 18px rgba(139,92,246,.4);
+}
+.nav-cta:hover{filter:brightness(1.12)}
+#menu-btn{
+  display:none;background:none;border:0;cursor:pointer;padding:10px;
+}
+#menu-btn span{
+  display:block;width:24px;height:2px;background:var(--text);
+  margin:5px 0;border-radius:2px;transition:transform .3s,opacity .3s;
+}
+#mobile-nav{
+  display:none;flex-direction:column;gap:4px;list-style:none;
+  padding:8px 24px 20px;background:rgba(5,6,15,.95);
+  backdrop-filter:blur(16px);border-bottom:1px solid var(--line);
+}
+#mobile-nav a{
+  display:block;color:var(--text);text-decoration:none;
+  padding:12px 8px;font-weight:600;border-bottom:1px solid rgba(140,160,255,.07);
+}
+body.menu-open #mobile-nav{display:flex}
+body.menu-open #menu-btn span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+body.menu-open #menu-btn span:nth-child(2){opacity:0}
+body.menu-open #menu-btn span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+
+/* ---------- 共通 ---------- */
+.container{max-width:1160px;margin:0 auto;padding:0 24px}
+section{padding:120px 0}
+.kicker{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:.75rem;letter-spacing:.28em;
+  color:var(--cyan);text-transform:uppercase;margin-bottom:18px;
+}
+.kicker::before{content:"";width:28px;height:1px;background:var(--cyan)}
+h2{
+  font-size:clamp(1.7rem,4vw,2.6rem);font-weight:800;
+  letter-spacing:.02em;line-height:1.4;margin-bottom:20px;
+}
+.lead{color:var(--muted);max-width:640px;font-size:1.02rem}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* スクロール出現 */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.6,.2,1),transform .8s cubic-bezier(.2,.6,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- ヒーロー ---------- */
+.hero{
+  min-height:100svh;display:flex;align-items:center;
+  padding:140px 0 80px;position:relative;
+}
+.hero-tag{
+  display:inline-block;font-family:var(--font-mono);font-size:.78rem;
+  color:var(--cyan);border:1px solid rgba(61,232,255,.35);
+  border-radius:99px;padding:6px 18px;margin-bottom:28px;
+  background:rgba(61,232,255,.06);letter-spacing:.12em;
+  animation:pulse-border 3s ease-in-out infinite;
+}
+@keyframes pulse-border{
+  0%,100%{box-shadow:0 0 0 0 rgba(61,232,255,.25)}
+  50%{box-shadow:0 0 24px 2px rgba(61,232,255,.18)}
+}
+h1{
+  font-size:clamp(2.4rem,7vw,4.6rem);font-weight:900;
+  line-height:1.28;letter-spacing:.01em;margin-bottom:26px;
+}
+h1 .line{display:block;overflow:hidden}
+h1 .line span{display:inline-block;animation:rise 1s cubic-bezier(.2,.7,.2,1) both}
+h1 .line:nth-child(2) span{animation-delay:.15s}
+@keyframes rise{from{transform:translateY(110%);opacity:0}to{transform:none;opacity:1}}
+.hero .lead{margin-bottom:44px;animation:fadein 1.2s .5s both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.hero-actions{display:flex;gap:16px;flex-wrap:wrap;animation:fadein 1.2s .7s both}
+.btn{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:15px 34px;border-radius:99px;font-weight:700;font-size:.95rem;
+  text-decoration:none;letter-spacing:.05em;transition:transform .25s,box-shadow .25s,filter .25s;
+}
+.btn-primary{
+  color:#05060f;background:var(--grad);
+  box-shadow:0 4px 32px rgba(139,92,246,.45);
+}
+.btn-primary:hover{transform:translateY(-3px);filter:brightness(1.1);box-shadow:0 10px 44px rgba(139,92,246,.6)}
+.btn-ghost{
+  color:var(--text);border:1px solid var(--line);background:var(--surface);
+  backdrop-filter:blur(8px);
+}
+.btn-ghost:hover{transform:translateY(-3px);border-color:rgba(61,232,255,.5)}
+.hero-stats{
+  display:flex;gap:0;margin-top:72px;flex-wrap:wrap;
+  border-top:1px solid var(--line);animation:fadein 1.2s 1s both;
+}
+.stat{padding:26px 44px 0 0;margin-right:44px}
+.stat b{
+  display:block;font-size:2rem;font-weight:800;font-family:var(--font-mono);
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.stat small{color:var(--muted);font-size:.8rem;letter-spacing:.08em}
+.scroll-hint{
+  position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+  color:var(--muted);font-family:var(--font-mono);font-size:.68rem;letter-spacing:.3em;
+  writing-mode:vertical-rl;animation:hint 2.2s ease-in-out infinite;
+}
+@keyframes hint{0%,100%{transform:translate(-50%,0);opacity:.9}50%{transform:translate(-50%,10px);opacity:.4}}
+
+/* ---------- プロダクト ---------- */
+.products-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:56px;
+}
+.card{
+  position:relative;border-radius:20px;padding:36px 30px;
+  background:var(--surface);border:1px solid var(--line);
+  overflow:hidden;transition:transform .35s,border-color .35s,box-shadow .35s;
+}
+.card::before{
+  content:"";position:absolute;inset:0;opacity:0;transition:opacity .4s;
+  background:radial-gradient(480px circle at var(--mx,50%) var(--my,0%),rgba(139,92,246,.14),transparent 60%);
+  pointer-events:none;
+}
+.card:hover{transform:translateY(-6px);border-color:rgba(139,92,246,.45);box-shadow:0 24px 60px rgba(5,6,15,.6)}
+.card:hover::before{opacity:1}
+.card-icon{
+  width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+  font-size:1.6rem;margin-bottom:22px;
+  background:linear-gradient(135deg,rgba(61,232,255,.16),rgba(139,92,246,.16));
+  border:1px solid rgba(61,232,255,.25);
+}
+.card h3{font-size:1.2rem;font-weight:800;margin-bottom:6px;letter-spacing:.03em}
+.card .sub{font-family:var(--font-mono);font-size:.72rem;color:var(--cyan);letter-spacing:.2em;margin-bottom:16px}
+.card p{color:var(--muted);font-size:.9rem}
+.card .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.card .tags span{
+  font-family:var(--font-mono);font-size:.66rem;color:var(--muted);
+  border:1px solid var(--line);border-radius:99px;padding:3px 12px;letter-spacing:.1em;
+}
+
+/* ---------- 技術 ---------- */
+.tech{background:linear-gradient(180deg,transparent,rgba(139,92,246,.05) 40%,transparent)}
+.tech-wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;margin-top:24px}
+.tech-diagram{
+  border-radius:24px;border:1px solid var(--line);
+  background:rgba(10,13,31,.6);padding:24px;backdrop-filter:blur(8px);
+}
+.tech-diagram svg{width:100%;height:auto;display:block}
+.tech-list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.tech-list li{
+  padding:22px 24px;border-radius:16px;border:1px solid transparent;
+  transition:background .3s,border-color .3s;
+}
+.tech-list li:hover{background:var(--surface);border-color:var(--line)}
+.tech-list b{
+  display:flex;align-items:center;gap:12px;font-size:1.02rem;margin-bottom:6px;
+}
+.tech-list b .num{
+  font-family:var(--font-mono);font-size:.72rem;color:var(--cyan);
+  border:1px solid rgba(61,232,255,.35);border-radius:8px;padding:2px 8px;
+}
+.tech-list p{color:var(--muted);font-size:.88rem}
+.bench{
+  margin-top:64px;border-radius:20px;border:1px solid var(--line);
+  background:var(--surface);padding:36px;display:grid;
+  grid-template-columns:repeat(4,1fr);gap:24px;text-align:center;
+}
+.bench div b{
+  display:block;font-family:var(--font-mono);font-size:1.7rem;font-weight:800;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.bench div small{color:var(--muted);font-size:.76rem;letter-spacing:.06em}
+
+/* ---------- 採用 ---------- */
+.careers-intro{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:start}
+.values{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.values li{
+  display:flex;gap:14px;align-items:baseline;color:var(--muted);font-size:.92rem;
+}
+.values li::before{content:"◆";color:var(--violet);font-size:.7rem;flex-shrink:0}
+.values li b{color:var(--text)}
+.jobs{margin-top:64px;display:flex;flex-direction:column;gap:14px}
+.job{
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:26px 30px;border-radius:16px;border:1px solid var(--line);
+  background:var(--surface);text-decoration:none;color:var(--text);
+  transition:border-color .3s,transform .3s,background .3s;
+}
+.job:hover{border-color:rgba(61,232,255,.5);transform:translateX(6px);background:rgba(61,232,255,.04)}
+.job-info b{display:block;font-size:1.05rem;margin-bottom:2px}
+.job-info small{color:var(--muted);font-family:var(--font-mono);font-size:.72rem;letter-spacing:.12em}
+.job-arrow{
+  color:var(--cyan);font-size:1.3rem;flex-shrink:0;transition:transform .3s;
+}
+.job:hover .job-arrow{transform:translateX(6px)}
+
+/* ---------- CTA ---------- */
+.cta{
+  text-align:center;padding:140px 0;position:relative;overflow:hidden;
+}
+.cta::before{
+  content:"";position:absolute;left:50%;top:50%;width:720px;height:720px;
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(139,92,246,.16),rgba(61,232,255,.06) 45%,transparent 70%);
+}
+.cta h2{font-size:clamp(1.9rem,5vw,3.2rem)}
+.cta .lead{margin:0 auto 44px}
+
+/* ---------- フッター ---------- */
+footer{
+  border-top:1px solid var(--line);padding:48px 0 40px;
+  background:rgba(5,6,15,.6);
+}
+.footer-inner{
+  display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;
+}
+.footer-note{color:var(--muted);font-size:.8rem}
+.copyright{
+  color:rgba(139,147,184,.6);font-size:.72rem;font-family:var(--font-mono);letter-spacing:.1em;
+}
+
+/* ---------- レスポンシブ ---------- */
+@media(max-width:900px){
+  .products-grid{grid-template-columns:1fr}
+  .tech-wrap,.careers-intro{grid-template-columns:1fr;gap:40px}
+  .bench{grid-template-columns:repeat(2,1fr)}
+  .nav-links{display:none}
+  #menu-btn{display:block}
+  section{padding:88px 0}
+  .stat{padding-right:24px;margin-right:24px}
+  .stat b{font-size:1.5rem}
+  .job{flex-direction:row;padding:22px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<canvas id="neural" aria-hidden="true"></canvas>
+<div class="noise" aria-hidden="true"></div>
+
+<header id="header">
+  <nav class="nav">
+    <a class="logo" href="#top" aria-label="Synapse トップへ">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+        <circle cx="6" cy="6" r="3" fill="#3de8ff"/>
+        <circle cx="20" cy="9" r="3" fill="#8b5cf6"/>
+        <circle cx="11" cy="20" r="3" fill="#ff5ecf"/>
+        <path d="M8 8l9 0M8 8l2 9M19 12l-7 7" stroke="url(#lg)" stroke-width="1.4"/>
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="26" y2="26">
+          <stop stop-color="#3de8ff"/><stop offset="1" stop-color="#ff5ecf"/>
+        </linearGradient></defs>
+      </svg>
+      Syn<em>apse</em>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#products">プロダクト</a></li>
+      <li><a href="#tech">技術</a></li>
+      <li><a href="#careers">採用情報</a></li>
+      <li><a class="nav-cta" href="#contact">お問い合わせ</a></li>
+    </ul>
+    <button id="menu-btn" aria-label="メニューを開閉" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+  <ul id="mobile-nav">
+    <li><a href="#products">プロダクト</a></li>
+    <li><a href="#tech">技術</a></li>
+    <li><a href="#careers">採用情報</a></li>
+    <li><a href="#contact">お問い合わせ</a></li>
+  </ul>
+</header>
+
+<main id="top">
+
+  <!-- ヒーロー -->
+  <section class="hero">
+    <div class="container">
+      <span class="hero-tag">SYNAPSE INC. — TOKYO / 2023 FOUNDED</span>
+      <h1>
+        <span class="line"><span>思考を、</span></span>
+        <span class="line"><span class="grad-text">加速する。</span></span>
+      </h1>
+      <p class="lead">
+        Synapseは、独自の推論最適化エンジンで「AIが考える速度」を再定義するスタートアップです。
+        大規模言語モデルの推論コストを1/10に、意思決定のスピードを10倍に。
+        企業の知性そのものをアップデートします。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#products">プロダクトを見る</a>
+        <a class="btn btn-ghost" href="#careers">採用情報 →</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><b data-count="94">0</b><small>推論コスト削減率(%)</small></div>
+        <div class="stat"><b data-count="120">0</b><small>導入企業数</small></div>
+        <div class="stat"><b data-count="18">0</b><small>特許出願数</small></div>
+        <div class="stat"><b data-count="42">0</b><small>チームメンバー</small></div>
+      </div>
+    </div>
+    <span class="scroll-hint">SCROLL</span>
+  </section>
+
+  <!-- プロダクト -->
+  <section id="products">
+    <div class="container">
+      <div class="reveal">
+        <span class="kicker">Products</span>
+        <h2>知性を、<span class="grad-text">現場に届ける</span>3つのプロダクト</h2>
+        <p class="lead">研究室のAIではなく、月曜朝の会議室で動くAIを。Synapseのプロダクトはすべて、実運用の現場から逆算して設計されています。</p>
+      </div>
+      <div class="products-grid">
+        <article class="card reveal">
+          <div class="card-icon">🧠</div>
+          <h3>Synapse Core</h3>
+          <div class="sub">INFERENCE ENGINE</div>
+          <p>独自の動的量子化とスペキュレイティブ・デコーディングを組み合わせた推論基盤。既存のLLMをコード変更なしで最大12倍高速化し、GPUコストを劇的に圧縮します。</p>
+          <div class="tags"><span>API</span><span>ON-PREMISE</span><span>SOC2</span></div>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon">🔀</div>
+          <h3>Synapse Flow</h3>
+          <div class="sub">AGENT ORCHESTRATION</div>
+          <p>複数のAIエージェントを業務フローに沿って編成するオーケストレーション層。稟議・与信・カスタマーサポートなど、判断を伴う業務を人間の監督下で自動化します。</p>
+          <div class="tags"><span>NO-CODE</span><span>AUDIT LOG</span><span>SLA 99.9%</span></div>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon">👁️</div>
+          <h3>Synapse Lens</h3>
+          <div class="sub">DECISION ANALYTICS</div>
+          <p>AIの判断根拠を可視化する解釈性ダッシュボード。「なぜその答えに至ったか」を経営層にも説明できる形で提示し、AI活用のガバナンスを支えます。</p>
+          <div class="tags"><span>XAI</span><span>COMPLIANCE</span><span>REPORT</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 技術 -->
+  <section id="tech" class="tech">
+    <div class="container">
+      <div class="reveal">
+        <span class="kicker">Technology</span>
+        <h2>速さは、<span class="grad-text">アーキテクチャ</span>から生まれる</h2>
+        <p class="lead">Synapseの中核は、推論時の計算グラフをリアルタイムに再構成する「Adaptive Graph Compiler(AGC)」。モデルを変えずに、計算の流れそのものを最適化します。</p>
+      </div>
+      <div class="tech-wrap">
+        <div class="tech-diagram reveal" aria-hidden="true">
+          <svg viewBox="0 0 480 360">
+            <defs>
+              <linearGradient id="tg" x1="0" y1="0" x2="480" y2="360">
+                <stop stop-color="#3de8ff"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff5ecf"/>
+              </linearGradient>
+              <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+                <stop stop-color="#8b5cf6" stop-opacity=".5"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="240" cy="180" r="150" fill="url(#glow)"/>
+            <g stroke="url(#tg)" stroke-width="1.2" opacity=".7">
+              <path d="M70 80 L240 60 L410 90"/>
+              <path d="M70 80 L160 180 L240 60"/>
+              <path d="M410 90 L320 180 L240 60"/>
+              <path d="M160 180 L240 300 L320 180"/>
+              <path d="M160 180 L320 180"/>
+              <path d="M70 80 L70 260 L240 300"/>
+              <path d="M410 90 L410 260 L240 300"/>
+              <path d="M70 260 L160 180 M410 260 L320 180"/>
+            </g>
+            <g fill="#0a0d1f" stroke="url(#tg)" stroke-width="1.6">
+              <circle cx="70" cy="80" r="12"/><circle cx="240" cy="60" r="14"/>
+              <circle cx="410" cy="90" r="12"/><circle cx="160" cy="180" r="16"/>
+              <circle cx="320" cy="180" r="16"/><circle cx="70" cy="260" r="12"/>
+              <circle cx="410" cy="260" r="12"/><circle cx="240" cy="300" r="14"/>
+            </g>
+            <g fill="#3de8ff">
+              <circle cx="70" cy="80" r="4"><animate attributeName="opacity" values="1;.2;1" dur="2.4s" repeatCount="indefinite"/></circle>
+              <circle cx="240" cy="60" r="5" fill="#8b5cf6"><animate attributeName="opacity" values=".3;1;.3" dur="2s" repeatCount="indefinite"/></circle>
+              <circle cx="410" cy="90" r="4" fill="#ff5ecf"><animate attributeName="opacity" values="1;.3;1" dur="3s" repeatCount="indefinite"/></circle>
+              <circle cx="160" cy="180" r="6"><animate attributeName="opacity" values=".4;1;.4" dur="2.6s" repeatCount="indefinite"/></circle>
+              <circle cx="320" cy="180" r="6" fill="#8b5cf6"><animate attributeName="opacity" values="1;.4;1" dur="2.2s" repeatCount="indefinite"/></circle>
+              <circle cx="70" cy="260" r="4" fill="#ff5ecf"><animate attributeName="opacity" values=".5;1;.5" dur="2.8s" repeatCount="indefinite"/></circle>
+              <circle cx="410" cy="260" r="4"><animate attributeName="opacity" values="1;.5;1" dur="2.1s" repeatCount="indefinite"/></circle>
+              <circle cx="240" cy="300" r="5" fill="#8b5cf6"><animate attributeName="opacity" values=".3;1;.3" dur="2.5s" repeatCount="indefinite"/></circle>
+            </g>
+            <text x="240" y="345" text-anchor="middle" fill="#8b93b8" font-family="monospace" font-size="11" letter-spacing="3">ADAPTIVE GRAPH COMPILER</text>
+          </svg>
+        </div>
+        <ul class="tech-list">
+          <li class="reveal">
+            <b><span class="num">01</span>動的グラフ再構成</b>
+            <p>入力の複雑さに応じて推論経路を毎リクエストごとに再コンパイル。簡単な質問に重い計算を使わない、無駄のない推論を実現します。</p>
+          </li>
+          <li class="reveal">
+            <b><span class="num">02</span>混合精度スケジューリング</b>
+            <p>層ごとの感度解析に基づき、精度への影響が小さい演算だけを低ビット化。品質劣化を0.3%以内に抑えたまま、スループットを最大化します。</p>
+          </li>
+          <li class="reveal">
+            <b><span class="num">03</span>検証可能な出力</b>
+            <p>すべての推論に判断根拠のトレースを付与。金融・医療など規制産業でも、監査に耐えるAI運用を可能にします。</p>
+          </li>
+        </ul>
+      </div>
+      <div class="bench reveal">
+        <div><b>12.4×</b><small>推論スループット(自社比)</small></div>
+        <div><b>38ms</b><small>P99レイテンシ(7Bモデル)</small></div>
+        <div><b>-94%</b><small>GPUコスト削減(最大)</small></div>
+        <div><b>0.3%</b><small>品質劣化(許容上限)</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 採用 -->
+  <section id="careers">
+    <div class="container">
+      <div class="careers-intro">
+        <div class="reveal">
+          <span class="kicker">Careers</span>
+          <h2>10年後の当たり前を、<br><span class="grad-text">最初に作る側へ</span></h2>
+          <p class="lead">Synapseは42名のチームです。役職より論拠、経歴より実装。私たちは「正しいものが勝つ」文化を意図的に設計しています。技術で世界の意思決定を変えたい人を待っています。</p>
+        </div>
+        <ul class="values reveal">
+          <li><b>Write it down.</b> — 口頭ではなくドキュメントで議論する。非同期でも、10年後でも読める形で。</li>
+          <li><b>Ship weekly.</b> — 完璧な計画より、毎週の出荷。プロダクトは現場で強くなる。</li>
+          <li><b>Disagree openly.</b> — 反論は貢献。役職に関係なく、データと論理で殴り合う(比喩です)。</li>
+          <li><b>Rest fiercely.</b> — 週休3日制(トライアル中)。持続しない速度は、速度ではない。</li>
+        </ul>
+      </div>
+      <div class="jobs">
+        <a class="job reveal" href="#contact">
+          <div class="job-info">
+            <b>機械学習エンジニア(推論最適化)</b>
+            <small>FULL-TIME / TOKYO・REMOTE / ¥9M–¥16M</small>
+          </div>
+          <span class="job-arrow">→</span>
+        </a>
+        <a class="job reveal" href="#contact">
+          <div class="job-info">
+            <b>プロダクトエンジニア(Synapse Flow)</b>
+            <small>FULL-TIME / TOKYO・REMOTE / ¥8M–¥14M</small>
+          </div>
+          <span class="job-arrow">→</span>
+        </a>
+        <a class="job reveal" href="#contact">
+          <div class="job-info">
+            <b>ソリューションアーキテクト(エンタープライズ)</b>
+            <small>FULL-TIME / TOKYO / ¥8M–¥13M</small>
+          </div>
+          <span class="job-arrow">→</span>
+        </a>
+        <a class="job reveal" href="#contact">
+          <div class="job-info">
+            <b>オープンポジション(あなたの職種を提案してください)</b>
+            <small>FULL-TIME・SIDE / FLEXIBLE</small>
+          </div>
+          <span class="job-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section id="contact" class="cta">
+    <div class="container reveal">
+      <span class="kicker" style="justify-content:center;display:inline-flex">Contact</span>
+      <h2>次の一手を、<span class="grad-text">一緒に考えませんか</span></h2>
+      <p class="lead">導入のご相談、技術デモのご依頼、カジュアル面談まで。<br>2営業日以内にチームからご連絡します。</p>
+      <a class="btn btn-primary" href="mailto:hello@synapse.example.jp">hello@synapse.example.jp に連絡する</a>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-note">
+      <strong>株式会社Synapse</strong>(架空の企業です)<br>
+      東京都渋谷区神泉町 X-X-X SYNAPSE BLDG. 5F
+    </div>
+    <div class="copyright">© 2026 masafykun</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- ニューラルネット風パーティクル背景 ---------- */
+  var canvas = document.getElementById("neural");
+  var ctx = canvas.getContext("2d");
+  var particles = [];
+  var W = 0, H = 0, dpr = 1;
+  var pointer = { x: -9999, y: -9999 };
+  var rafId = null;
+
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initParticles();
+  }
+
+  function initParticles(){
+    var count = Math.min(Math.floor(W * H / 14000), 110);
+    particles = [];
+    for (var i = 0; i < count; i++){
+      particles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        r: Math.random() * 1.8 + 0.6,
+        hue: Math.random() < 0.5 ? 187 : (Math.random() < 0.5 ? 262 : 318)
+      });
+    }
+  }
+
+  var LINK_DIST = 130;
+
+  function step(){
+    ctx.clearRect(0, 0, W, H);
+
+    for (var i = 0; i < particles.length; i++){
+      var p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+
+      // ポインタからゆるやかに逃げる
+      var dxp = p.x - pointer.x, dyp = p.y - pointer.y;
+      var dp2 = dxp * dxp + dyp * dyp;
+      if (dp2 < 16900 && dp2 > 0.01){
+        var f = 30 / dp2;
+        p.x += dxp * f;
+        p.y += dyp * f;
+      }
+
+      if (p.x < -20) p.x = W + 20; else if (p.x > W + 20) p.x = -20;
+      if (p.y < -20) p.y = H + 20; else if (p.y > H + 20) p.y = -20;
+    }
+
+    ctx.lineWidth = 0.7;
+    for (var a = 0; a < particles.length; a++){
+      var pa = particles[a];
+      for (var b = a + 1; b < particles.length; b++){
+        var pb = particles[b];
+        var dx = pa.x - pb.x, dy = pa.y - pb.y;
+        if (dx > LINK_DIST || dx < -LINK_DIST || dy > LINK_DIST || dy < -LINK_DIST) continue;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < LINK_DIST * LINK_DIST){
+          var alpha = (1 - Math.sqrt(d2) / LINK_DIST) * 0.32;
+          ctx.strokeStyle = "hsla(" + pa.hue + ",90%,70%," + alpha.toFixed(3) + ")";
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (var j = 0; j < particles.length; j++){
+      var q = particles[j];
+      ctx.fillStyle = "hsla(" + q.hue + ",95%,72%,0.85)";
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    rafId = requestAnimationFrame(step);
+  }
+
+  function drawStatic(){
+    // reduced motion: 1フレームだけ描画して静止画にする
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 0.7;
+    for (var a = 0; a < particles.length; a++){
+      for (var b = a + 1; b < particles.length; b++){
+        var dx = particles[a].x - particles[b].x;
+        var dy = particles[a].y - particles[b].y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < LINK_DIST * LINK_DIST){
+          ctx.strokeStyle = "hsla(" + particles[a].hue + ",90%,70%,0.18)";
+          ctx.beginPath();
+          ctx.moveTo(particles[a].x, particles[a].y);
+          ctx.lineTo(particles[b].x, particles[b].y);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = "hsla(" + particles[a].hue + ",95%,72%,0.85)";
+      ctx.beginPath();
+      ctx.arc(particles[a].x, particles[a].y, particles[a].r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  window.addEventListener("resize", function(){
+    resize();
+    if (reduceMotion) drawStatic();
+  });
+  window.addEventListener("pointermove", function(e){
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  }, { passive: true });
+  window.addEventListener("pointerleave", function(){
+    pointer.x = -9999;
+    pointer.y = -9999;
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (reduceMotion) return;
+    if (document.hidden){
+      if (rafId !== null){ cancelAnimationFrame(rafId); rafId = null; }
+    } else if (rafId === null){
+      rafId = requestAnimationFrame(step);
+    }
+  });
+
+  resize();
+  if (reduceMotion){
+    drawStatic();
+  } else {
+    rafId = requestAnimationFrame(step);
+  }
+
+  /* ---------- ヘッダー ---------- */
+  var header = document.getElementById("header");
+  function onScroll(){
+    if (window.scrollY > 24){
+      header.classList.add("scrolled");
+    } else {
+      header.classList.remove("scrolled");
+    }
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- モバイルメニュー ---------- */
+  var menuBtn = document.getElementById("menu-btn");
+  var mobileNav = document.getElementById("mobile-nav");
+  menuBtn.addEventListener("click", function(){
+    var open = document.body.classList.toggle("menu-open");
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  mobileNav.addEventListener("click", function(e){
+    if (e.target.tagName === "A"){
+      document.body.classList.remove("menu-open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  /* ---------- スクロール出現 ---------- */
+  var revealEls = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduceMotion){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting){
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    revealEls.forEach(function(el){ io.observe(el); });
+  } else {
+    revealEls.forEach(function(el){ el.classList.add("in"); });
+  }
+
+  /* ---------- 数字カウントアップ ---------- */
+  var counters = document.querySelectorAll("[data-count]");
+  function animateCount(el){
+    var target = parseInt(el.getAttribute("data-count"), 10);
+    if (reduceMotion){ el.textContent = String(target); return; }
+    var start = null;
+    var dur = 1600;
+    function tick(ts){
+      if (start === null) start = ts;
+      var t = Math.min((ts - start) / dur, 1);
+      var eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  if ("IntersectionObserver" in window){
+    var cio = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting){
+          animateCount(entry.target);
+          cio.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.4 });
+    counters.forEach(function(el){ cio.observe(el); });
+  } else {
+    counters.forEach(function(el){
+      el.textContent = el.getAttribute("data-count");
+    });
+  }
+
+  /* ---------- カードのカーソル追従ハイライト ---------- */
+  document.querySelectorAll(".card").forEach(function(card){
+    card.addEventListener("pointermove", function(e){
+      var rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", (e.clientX - rect.left) + "px");
+      card.style.setProperty("--my", (e.clientY - rect.top) + "px");
+    });
+  });
+})();
+</script>
+</body>
+</html>
